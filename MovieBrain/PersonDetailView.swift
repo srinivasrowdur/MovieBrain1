@@ -21,11 +21,45 @@ struct PersonDetail: Decodable, Identifiable {
     }
 }
 
+struct CombinedCredits: Decodable {
+    struct Credit: Decodable, Identifiable {
+        let id: Int
+        let media_type: String?
+        let title: String?
+        let name: String?
+        let character: String?
+        let poster_path: String?
+        let release_date: String?
+        let first_air_date: String?
+        
+        var displayTitle: String { title ?? name ?? "Untitled" }
+        var displayDate: String? { release_date ?? first_air_date }
+        var posterURL: URL? {
+            guard let path = poster_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
+        
+        var sortDate: Date? {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            if let dateStr = release_date ?? first_air_date {
+                return formatter.date(from: dateStr)
+            }
+            return nil
+        }
+    }
+    let cast: [Credit]
+}
+
 @MainActor
 final class PersonDetailViewModel: ObservableObject {
     @Published var detail: PersonDetail?
     @Published var isLoading = false
     @Published var errorMessage: String?
+    
+    @Published var credits: CombinedCredits?
+    @Published var isLoadingCredits = false
+    @Published var creditsError: String?
     
     func fetchDetail(for id: Int) async {
         isLoading = true
@@ -48,6 +82,30 @@ final class PersonDetailViewModel: ObservableObject {
             self.detail = nil
             self.errorMessage = error.localizedDescription
             self.isLoading = false
+        }
+    }
+    
+    func fetchCredits(for id: Int) async {
+        isLoadingCredits = true
+        creditsError = nil
+        do {
+            var components = URLComponents(string: "https://api.themoviedb.org/3/person/\(id)/combined_credits")!
+            components.queryItems = [URLQueryItem(name: "language", value: "en-US")]
+            var request = URLRequest(url: components.url!)
+            request.httpMethod = "GET"
+            request.timeoutInterval = 10
+            request.allHTTPHeaderFields = [
+                "accept": "application/json",
+                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
+            ]
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let decoded = try JSONDecoder().decode(CombinedCredits.self, from: data)
+            self.credits = decoded
+            self.isLoadingCredits = false
+        } catch {
+            self.credits = nil
+            self.creditsError = error.localizedDescription
+            self.isLoadingCredits = false
         }
     }
 }
@@ -101,6 +159,39 @@ struct PersonDetailView: View {
                                 .font(.title3).bold().padding(.bottom, 4)
                             Text(bio)
                         }
+                        
+                        if viewModel.isLoadingCredits {
+                            ProgressView()
+                        } else if let error = viewModel.creditsError {
+                            Text("Credits error: \(error)").foregroundColor(.red)
+                        } else if let credits = viewModel.credits, !credits.cast.isEmpty {
+                            Divider()
+                            Text("Credits").font(.title2).bold().padding(.bottom, 4)
+                            ForEach(credits.cast.sorted { ($0.sortDate ?? .distantPast) > ($1.sortDate ?? .distantPast) }.prefix(15)) { credit in
+                                HStack(alignment: .top, spacing: 10) {
+                                    AsyncImage(url: credit.posterURL) { img in
+                                        img.resizable().aspectRatio(contentMode: .fit)
+                                    } placeholder: {
+                                        Rectangle().fill(Color.gray.opacity(0.2))
+                                    }
+                                    .frame(width: 48, height: 72)
+                                    .cornerRadius(5)
+                                    VStack(alignment: .leading) {
+                                        Text(credit.displayTitle).font(.headline)
+                                        if let ch = credit.character, !ch.isEmpty {
+                                            Text("as \(ch)").font(.subheadline)
+                                        }
+                                        if let d = credit.displayDate, !d.isEmpty {
+                                            Text(d).font(.caption).foregroundColor(.secondary)
+                                        }
+                                        if let mt = credit.media_type {
+                                            Text(mt.capitalized).font(.caption2).foregroundColor(.blue)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        
                         Spacer()
                     }
                     .padding()
@@ -109,7 +200,10 @@ struct PersonDetailView: View {
                 Text("No details available.")
             }
         }
-        .task { await viewModel.fetchDetail(for: personID) }
+        .task {
+            await viewModel.fetchDetail(for: personID)
+            await viewModel.fetchCredits(for: personID)
+        }
         .navigationTitle("Person")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
@@ -119,3 +213,4 @@ struct PersonDetailView: View {
 #Preview {
     NavigationView { PersonDetailView(personID: 287) } // Example ID
 }
+

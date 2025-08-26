@@ -80,39 +80,25 @@ struct ContentView: View {
                         .foregroundColor(.red)
                 }
                 List(viewModel.movies) { movie in
-                    let cellContent = HStack(alignment: .top) {
-                        AsyncImage(url: movie.posterURL) { image in
-                            image.resizable().aspectRatio(contentMode: .fit)
-                        } placeholder: {
-                            Rectangle().fill(Color.gray.opacity(0.2))
-                        }
-                        .frame(width: 60, height: 90)
-                        .cornerRadius(6)
-                        VStack(alignment: .leading) {
-                            Text(movie.title ?? movie.name ?? "Unknown Title")
-                                .font(.headline)
-                            if let type = movie.media_type {
-                                Text(type.capitalized)
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                    navigationLink(for: movie) {
+                        HStack(alignment: .top) {
+                            AsyncImage(url: movie.posterURL) { image in
+                                image.resizable().aspectRatio(contentMode: .fit)
+                            } placeholder: {
+                                Rectangle().fill(Color.gray.opacity(0.2))
+                            }
+                            .frame(width: 60, height: 90)
+                            .cornerRadius(6)
+                            VStack(alignment: .leading) {
+                                Text(movie.title ?? movie.name ?? "Unknown Title")
+                                    .font(.headline)
+                                if let type = movie.media_type {
+                                    Text(type.capitalized)
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
-                    }
-
-                    if movie.media_type == "movie" {
-                        NavigationLink(destination: MovieDetailView(movieID: movie.id)) {
-                            cellContent
-                        }
-                    } else if movie.media_type == "tv" {
-                        NavigationLink(destination: TVSeriesDetailView(seriesID: movie.id)) {
-                            cellContent
-                        }
-                    } else if movie.media_type == "person" {
-                        NavigationLink(destination: PersonDetailView(personID: movie.id)) {
-                            cellContent
-                        }
-                    } else {
-                        cellContent
                     }
                 }
                 .listStyle(.plain)
@@ -125,9 +111,22 @@ struct ContentView: View {
             .padding()
         }
     }
+    
+    @ViewBuilder
+    private func navigationLink(for movie: MovieSearchResult.Movie, @ViewBuilder label: () -> some View) -> some View {
+        switch movie.media_type {
+        case "movie":
+            NavigationLink(destination: MovieDetailView(movieID: movie.id)) { label() }
+        case "tv":
+            NavigationLink(destination: TVSeriesDetailView(seriesID: movie.id)) { label() }
+        case "person":
+            NavigationLink(destination: PersonDetailView(personID: movie.id)) { label() }
+        default:
+            label()
+        }
+    }
 }
 
 #Preview {
     ContentView()
 }
-

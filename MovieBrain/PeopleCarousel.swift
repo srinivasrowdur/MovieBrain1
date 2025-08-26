@@ -9,6 +9,23 @@ struct PeopleCarousel<Item: Identifiable>: View {
     let name: (Item) -> String
     let subtitle: (Item) -> String?
     let imageURL: (Item) -> URL?
+    let onPersonTap: ((Item) -> AnyView?)?
+
+    init(
+        title: String,
+        items: [Item],
+        name: @escaping (Item) -> String,
+        subtitle: @escaping (Item) -> String? = { _ in nil },
+        imageURL: @escaping (Item) -> URL?,
+        onPersonTap: ((Item) -> AnyView?)? = nil
+    ) {
+        self.title = title
+        self.items = items
+        self.name = name
+        self.subtitle = subtitle
+        self.imageURL = imageURL
+        self.onPersonTap = onPersonTap
+    }
     
     var body: some View {
         if !items.isEmpty {
@@ -17,7 +34,7 @@ struct PeopleCarousel<Item: Identifiable>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16) {
                     ForEach(items.prefix(15)) { item in
-                        VStack(spacing: 8) {
+                        let card = VStack(spacing: 8) {
                             AsyncImage(url: imageURL(item)) { img in
                                 img.resizable().aspectRatio(contentMode: .fill)
                             } placeholder: {
@@ -36,6 +53,15 @@ struct PeopleCarousel<Item: Identifiable>: View {
                                     .frame(maxWidth: 72)
                                     .multilineTextAlignment(.center)
                             }
+                        }
+                        
+                        if let destinationView = onPersonTap?(item) {
+                            NavigationLink(destination: destinationView) {
+                                card
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        } else {
+                            card
                         }
                     }
                 }

@@ -154,7 +154,8 @@ struct MovieDetailView: View {
                                     items: directors,
                                     name: { $0.name },
                                     subtitle: { _ in "Director" },
-                                    imageURL: { $0.profileURL }
+                                    imageURL: { $0.profileURL },
+                                    onPersonTap: { AnyView(PersonDetailView(personID: $0.id)) }
                                 )
                             }
                             if !credits.cast.isEmpty {
@@ -163,7 +164,8 @@ struct MovieDetailView: View {
                                     items: credits.cast,
                                     name: { $0.name },
                                     subtitle: { $0.character },
-                                    imageURL: { $0.profileURL }
+                                    imageURL: { $0.profileURL },
+                                    onPersonTap: { AnyView(PersonDetailView(personID: $0.id)) }
                                 )
                             }
                             if !credits.crew.isEmpty {
@@ -172,7 +174,8 @@ struct MovieDetailView: View {
                                     items: credits.crew,
                                     name: { $0.name },
                                     subtitle: { $0.job },
-                                    imageURL: { $0.profileURL }
+                                    imageURL: { $0.profileURL },
+                                    onPersonTap: { AnyView(PersonDetailView(personID: $0.id)) }
                                 )
                             }
                         }

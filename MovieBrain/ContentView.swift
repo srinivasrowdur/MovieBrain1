@@ -85,7 +85,19 @@ struct ContentView: View {
                             AsyncImage(url: movie.posterURL) { image in
                                 image.resizable().aspectRatio(contentMode: .fit)
                             } placeholder: {
-                                Rectangle().fill(Color.gray.opacity(0.2))
+                                if movie.media_type == "person" && movie.poster_path == nil {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .foregroundColor(.gray.opacity(0.7))
+                                        .background(Color.gray.opacity(0.2))
+                                } else {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(Color.gray.opacity(0.2))
+                                        ProgressView()
+                                    }
+                                }
                             }
                             .frame(width: 60, height: 90)
                             .cornerRadius(6)

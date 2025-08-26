@@ -38,7 +38,16 @@ struct PeopleCarousel<Item: Identifiable>: View {
                             AsyncImage(url: imageURL(item)) { img in
                                 img.resizable().aspectRatio(contentMode: .fill)
                             } placeholder: {
-                                Rectangle().fill(Color.gray.opacity(0.2))
+                                if imageURL(item) == nil {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .foregroundColor(.gray.opacity(0.7))
+                                        .background(Color.gray.opacity(0.2))
+                                } else {
+                                    Rectangle()
+                                        .fill(Color.gray.opacity(0.2))
+                                }
                             }
                             .frame(width: 100, height: 140)
                             .clipShape(RoundedRectangle(cornerRadius: 8))

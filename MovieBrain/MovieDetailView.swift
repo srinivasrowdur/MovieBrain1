@@ -74,7 +74,7 @@ final class MovieDetailViewModel: ObservableObject {
             self.isLoading = false
         } catch {
             self.detail = nil
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = Self.userFriendlyErrorMessage(from: error)
             self.isLoading = false
         }
     }
@@ -88,8 +88,29 @@ final class MovieDetailViewModel: ObservableObject {
             self.isLoadingCredits = false
         } catch {
             self.credits = nil
-            self.creditsError = error.localizedDescription
+            self.creditsError = Self.userFriendlyErrorMessage(from: error)
             self.isLoadingCredits = false
+        }
+    }
+    
+    static func userFriendlyErrorMessage(from error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet:
+                return "No internet connection. Please check your network settings."
+            case .timedOut:
+                return "The request timed out. Please try again."
+            case .cannotFindHost, .cannotConnectToHost:
+                return "Cannot connect to the server. Please try again later."
+            case .networkConnectionLost:
+                return "Network connection lost. Please try again."
+            default:
+                return "Network error: \(urlError.localizedDescription)"
+            }
+        } else if error is DecodingError {
+            return "Failed to load data. Please try again later."
+        } else {
+            return error.localizedDescription
         }
     }
 }
@@ -97,13 +118,33 @@ final class MovieDetailViewModel: ObservableObject {
 struct MovieDetailView: View {
     let movieID: Int
     @StateObject private var viewModel = MovieDetailViewModel()
+    @Environment(FavoritesManager.self) private var favoritesManager
+    
+    private var isFavorite: Bool {
+        favoritesManager.isFavorite(id: movieID, mediaType: "movie")
+    }
+    
+    private func toggleFavorite() {
+        guard let movie = viewModel.detail else { return }
+        let favoriteItem = FavoriteItem(
+            id: movie.id,
+            mediaType: "movie",
+            title: movie.title,
+            posterPath: movie.poster_path
+        )
+        favoritesManager.toggleFavorite(favoriteItem)
+    }
     
     var body: some View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
+                    .navigationTitle("Movie")
+                    .navigationBarTitleDisplayMode(.large)
             } else if let error = viewModel.errorMessage {
                 Text("Error: \(error)").foregroundColor(.red)
+                    .navigationTitle("Movie")
+                    .navigationBarTitleDisplayMode(.large)
             } else if let movie = viewModel.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -118,8 +159,6 @@ struct MovieDetailView: View {
                             .shadow(radius: 8)
                             .frame(maxWidth: .infinity)
                         }
-                        Text(movie.title)
-                            .font(.largeTitle).bold()
                         if let genres = movie.genres, !genres.isEmpty {
                             Text(genres.map { $0.name }.joined(separator: ", "))
                                 .font(.subheadline).foregroundColor(.secondary)
@@ -183,17 +222,29 @@ struct MovieDetailView: View {
                         Spacer()
                     }
                     .padding()
+                    .navigationTitle(movie.title)
+                    .navigationBarTitleDisplayMode(.large)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(action: toggleFavorite) {
+                                Image(systemName: isFavorite ? "star.fill" : "star")
+                                    .foregroundStyle(isFavorite ? .yellow : .gray)
+                                    .imageScale(.large)
+                            }
+                            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isFavorite)
+                        }
+                    }
                 }
             } else {
                 Text("No details available.")
+                    .navigationTitle("Movie")
+                    .navigationBarTitleDisplayMode(.large)
             }
         }
         .task {
             await viewModel.fetchDetail(for: movieID)
             await viewModel.fetchCredits(for: movieID)
         }
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
     }
 }
@@ -201,3 +252,4 @@ struct MovieDetailView: View {
 #Preview {
     NavigationView { MovieDetailView(movieID: 603692) } // Example ID
 }
+

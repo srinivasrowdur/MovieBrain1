@@ -76,7 +76,7 @@ final class TVSeriesDetailViewModel: ObservableObject {
             self.isLoading = false
         } catch {
             self.detail = nil
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = Self.userFriendlyErrorMessage(from: error)
             self.isLoading = false
         }
     }
@@ -93,8 +93,29 @@ final class TVSeriesDetailViewModel: ObservableObject {
             self.isLoadingCredits = false
         } catch {
             self.credits = nil
-            self.creditsError = error.localizedDescription
+            self.creditsError = Self.userFriendlyErrorMessage(from: error)
             self.isLoadingCredits = false
+        }
+    }
+    
+    static func userFriendlyErrorMessage(from error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet:
+                return "No internet connection. Please check your network and try again."
+            case .timedOut:
+                return "The request timed out. Please try again later."
+            case .cannotFindHost:
+                return "Cannot find the server. Please check the URL or try again later."
+            case .networkConnectionLost:
+                return "Network connection was lost. Please try again."
+            default:
+                return urlError.localizedDescription
+            }
+        } else if error is DecodingError {
+            return "Failed to process data from the server."
+        } else {
+            return error.localizedDescription
         }
     }
 }
@@ -102,6 +123,22 @@ final class TVSeriesDetailViewModel: ObservableObject {
 struct TVSeriesDetailView: View {
     let seriesID: Int
     @StateObject private var viewModel = TVSeriesDetailViewModel()
+    @Environment(FavoritesManager.self) private var favoritesManager
+    
+    private var isFavorite: Bool {
+        favoritesManager.isFavorite(id: seriesID, mediaType: "tv")
+    }
+    
+    private func toggleFavorite() {
+        guard let series = viewModel.detail else { return }
+        let favoriteItem = FavoriteItem(
+            id: series.id,
+            mediaType: "tv",
+            title: series.name,
+            posterPath: series.poster_path
+        )
+        favoritesManager.toggleFavorite(favoriteItem)
+    }
     
     var body: some View {
         Group {
@@ -123,8 +160,6 @@ struct TVSeriesDetailView: View {
                             .shadow(radius: 8)
                             .frame(maxWidth: .infinity)
                         }
-                        Text(series.name)
-                            .font(.largeTitle).bold()
                         if let genres = series.genres, !genres.isEmpty {
                             Text(genres.map { $0.name }.joined(separator: ", "))
                                 .font(.subheadline).foregroundColor(.secondary)
@@ -193,17 +228,52 @@ struct TVSeriesDetailView: View {
                     }
                     .padding()
                 }
+                .navigationTitle(series.name)
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: toggleFavorite) {
+                            Image(systemName: isFavorite ? "star.fill" : "star")
+                                .foregroundStyle(isFavorite ? .yellow : .gray)
+                                .imageScale(.large)
+                        }
+                        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isFavorite)
+                    }
+                }
             } else {
                 Text("No details available.")
+                    .navigationTitle("TV Series")
+                    .navigationBarTitleDisplayMode(.large)
             }
         }
         .task { 
             await viewModel.fetchDetail(for: seriesID)
             await viewModel.fetchCredits(for: seriesID)
         }
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
+        // For loading and error states:
+        .modifier(NavigationTitleFallbackModifier(viewModel: viewModel))
         .background(Color(.systemGroupedBackground))
+    }
+}
+
+private struct NavigationTitleFallbackModifier: ViewModifier {
+    @ObservedObject var viewModel: TVSeriesDetailViewModel
+    
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.large)
+    }
+    
+    private var title: String {
+        if viewModel.isLoading {
+            return "TV Series"
+        }
+        if viewModel.errorMessage != nil {
+            return "TV Series"
+        }
+        // If detail is loaded, navigationTitle is set in the else-if block, so fallback here:
+        return ""
     }
 }
 

@@ -31,16 +31,39 @@ class MovieSearchViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
     private var currentTask: Task<Void, Never>?
+    private var debounceTask: Task<Void, Never>?
     
     func search() {
+        // Cancel any pending debounced search
+        debounceTask?.cancel()
+        
         guard !searchText.isEmpty else {
             movies = []
+            errorMessage = nil
+            isLoading = false
+            currentTask?.cancel()
             return
         }
-        isLoading = true
-        errorMessage = nil
+        
+        // Debounce: wait 0.3 seconds before searching
+        debounceTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000) // 0.3 seconds
+            
+            guard !Task.isCancelled else { return }
+            
+            await performSearch()
+        }
+    }
+    
+    private func performSearch() async {
+        await MainActor.run {
+            self.isLoading = true
+            self.errorMessage = nil
+        }
+        
         currentTask?.cancel()
         let query = searchText
+        
         currentTask = Task {
             do {
                 let result: MovieSearchResult = try await TMDBClient.shared.fetch(
@@ -59,15 +82,66 @@ class MovieSearchViewModel: ObservableObject {
             } catch {
                 await MainActor.run {
                     self.movies = []
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = Self.userFriendlyErrorMessage(from: error)
                     self.isLoading = false
                 }
             }
         }
     }
+    
+    static func userFriendlyErrorMessage(from error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet:
+                return "Network connection failed. Please try again."
+            case .timedOut:
+                return "Request timed out. Please try again."
+            default:
+                return "Network error occurred. Please try again."
+            }
+        }
+        
+        if error is DecodingError {
+            return "Data format error. Please try again later."
+        }
+        
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            return "Network error occurred. Please try again."
+        }
+        
+        // Check if error message indicates no results
+        if error.localizedDescription.lowercased().contains("no results") {
+            return "No results found."
+        }
+        
+        // Default fallback
+        return "An unexpected error occurred."
+    }
 }
 
-struct ContentView: View {
+struct RootView: View {
+    @State private var showMain = false
+    @State private var favoritesManager = FavoritesManager()
+    @State private var watchlistManager = WatchlistManager()
+    
+    var body: some View {
+        Group {
+            if showMain {
+                MainTabView()
+                    .transition(.opacity.combined(with: .scale))
+                    .environment(favoritesManager)
+                    .environment(watchlistManager)
+            } else {
+                SplashView { showMain = true }
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: showMain)
+    }
+}
+
+struct ContentView: View { // Main app UI
     @StateObject private var viewModel = MovieSearchViewModel()
     var body: some View {
         NavigationView {
@@ -76,7 +150,7 @@ struct ContentView: View {
                     ProgressView()
                 }
                 if let error = viewModel.errorMessage {
-                    Text("Error: \(error)")
+                    Text(error)
                         .foregroundColor(.red)
                 }
                 List(viewModel.movies) { movie in
@@ -116,8 +190,8 @@ struct ContentView: View {
                 .listStyle(.plain)
                 .animation(.default, value: viewModel.movies)
             }
-            .navigationTitle("Movie Search")
-            .searchable(text: $viewModel.searchText, prompt: "Search Movies")
+            .navigationTitle("Search")
+            .searchable(text: $viewModel.searchText, prompt: "Search Movies, TV & People")
             .onSubmit(of: .search, viewModel.search)
             .onChange(of: viewModel.searchText) { _, _ in viewModel.search() }
             .padding()
@@ -139,6 +213,10 @@ struct ContentView: View {
     }
 }
 
-#Preview {
+#Preview("Root") {
+    RootView()
+}
+
+#Preview("Content") {
     ContentView()
 }

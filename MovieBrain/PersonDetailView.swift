@@ -72,7 +72,7 @@ final class PersonDetailViewModel: ObservableObject {
             self.isLoading = false
         } catch {
             self.detail = nil
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = Self.userFriendlyErrorMessage(from: error)
             self.isLoading = false
         }
     }
@@ -86,8 +86,29 @@ final class PersonDetailViewModel: ObservableObject {
             self.isLoadingCredits = false
         } catch {
             self.credits = nil
-            self.creditsError = error.localizedDescription
+            self.creditsError = Self.userFriendlyErrorMessage(from: error)
             self.isLoadingCredits = false
+        }
+    }
+    
+    static func userFriendlyErrorMessage(from error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet:
+                return "No internet connection. Please check your network settings."
+            case .timedOut:
+                return "The request timed out. Please try again later."
+            case .cannotFindHost:
+                return "Cannot find the server. Please check your network and try again."
+            case .networkConnectionLost:
+                return "Network connection was lost. Please try again."
+            default:
+                return "Network error: \(urlError.localizedDescription)"
+            }
+        } else if error is DecodingError {
+            return "Failed to process data from the server."
+        } else {
+            return error.localizedDescription
         }
     }
 }
@@ -95,13 +116,34 @@ final class PersonDetailViewModel: ObservableObject {
 struct PersonDetailView: View {
     let personID: Int
     @StateObject private var viewModel = PersonDetailViewModel()
+    @Environment(FavoritesManager.self) private var favoritesManager
+    
+    private var isFavorite: Bool {
+        favoritesManager.isFavorite(id: personID, mediaType: "person")
+    }
+    
+    private func toggleFavorite() {
+        guard let person = viewModel.detail else { return }
+        let favoriteItem = FavoriteItem(
+            id: person.id,
+            mediaType: "person",
+            title: person.name,
+            posterPath: person.profile_path
+        )
+        favoritesManager.toggleFavorite(favoriteItem)
+    }
     
     var body: some View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
+                    .navigationTitle("Person")
+                    .navigationBarTitleDisplayMode(.large)
             } else if let error = viewModel.errorMessage {
-                Text("Error: \(error)").foregroundColor(.red)
+                Text("Error: \(error)")
+                    .foregroundColor(.red)
+                    .navigationTitle("Person")
+                    .navigationBarTitleDisplayMode(.large)
             } else if let person = viewModel.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -116,8 +158,6 @@ struct PersonDetailView: View {
                             .shadow(radius: 8)
                             .frame(maxWidth: .infinity)
                         }
-                        Text(person.name)
-                            .font(.largeTitle).bold()
                         if let dept = person.known_for_department {
                             Text(dept)
                                 .font(.subheadline).foregroundColor(.secondary)
@@ -168,16 +208,28 @@ struct PersonDetailView: View {
                     }
                     .padding()
                 }
+                .navigationTitle(person.name)
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: toggleFavorite) {
+                            Image(systemName: isFavorite ? "star.fill" : "star")
+                                .foregroundStyle(isFavorite ? .yellow : .gray)
+                                .imageScale(.large)
+                        }
+                        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isFavorite)
+                    }
+                }
             } else {
                 Text("No details available.")
+                    .navigationTitle("Person")
+                    .navigationBarTitleDisplayMode(.large)
             }
         }
         .task {
             await viewModel.fetchDetail(for: personID)
             await viewModel.fetchCredits(for: personID)
         }
-        .navigationTitle("Person")
-        .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
     }
     
@@ -210,3 +262,4 @@ struct PersonDetailView: View {
 #Preview {
     NavigationView { PersonDetailView(personID: 287) } // Example ID
 }
+

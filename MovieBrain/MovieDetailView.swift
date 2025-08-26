@@ -1,8 +1,34 @@
 //  MovieDetailView.swift
 //  MovieBrain
 
+import Foundation
 import SwiftUI
 import Combine
+
+struct MovieCredits: Decodable {
+    struct Cast: Decodable, Identifiable {
+        let id: Int
+        let name: String
+        let character: String?
+        let profile_path: String?
+        var profileURL: URL? {
+            guard let path = profile_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
+    }
+    struct Crew: Decodable, Identifiable {
+        let id: Int
+        let name: String
+        let job: String?
+        let profile_path: String?
+        var profileURL: URL? {
+            guard let path = profile_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
+    }
+    let cast: [Cast]
+    let crew: [Crew]
+}
 
 struct MovieDetail: Decodable, Identifiable {
     let id: Int
@@ -31,27 +57,38 @@ final class MovieDetailViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
     
+    @Published var credits: MovieCredits?
+    @Published var isLoadingCredits = false
+    @Published var creditsError: String?
+    
     func fetchDetail(for id: Int) async {
         isLoading = true
         errorMessage = nil
         do {
-            var components = URLComponents(string: "https://api.themoviedb.org/3/movie/\(id)")!
-            components.queryItems = [URLQueryItem(name: "language", value: "en-US")]
-            var request = URLRequest(url: components.url!)
-            request.httpMethod = "GET"
-            request.timeoutInterval = 10
-            request.allHTTPHeaderFields = [
-                "accept": "application/json",
-                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
-            ]
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let decoded = try JSONDecoder().decode(MovieDetail.self, from: data)
-            self.detail = decoded
+            let detail: MovieDetail = try await TMDBClient.shared.fetch(
+                path: "/movie/\(id)",
+                query: ["language": "en-US"]
+            )
+            self.detail = detail
             self.isLoading = false
         } catch {
             self.detail = nil
             self.errorMessage = error.localizedDescription
             self.isLoading = false
+        }
+    }
+    
+    func fetchCredits(for id: Int) async {
+        isLoadingCredits = true
+        creditsError = nil
+        do {
+            let credits: MovieCredits = try await TMDBClient.shared.fetch(path: "/movie/\(id)/credits", query: ["language": "en-US"])
+            self.credits = credits
+            self.isLoadingCredits = false
+        } catch {
+            self.credits = nil
+            self.creditsError = error.localizedDescription
+            self.isLoadingCredits = false
         }
     }
 }
@@ -103,6 +140,95 @@ struct MovieDetailView: View {
                                 .font(.title3).bold().padding(.bottom, 4)
                             Text(overview)
                         }
+                        
+                        if viewModel.isLoadingCredits {
+                            ProgressView()
+                        } else if let error = viewModel.creditsError {
+                            Text("Credits error: \(error)").foregroundColor(.red)
+                        } else if let credits = viewModel.credits {
+                            let directors = credits.crew.filter { $0.job == "Director" }
+                            if !directors.isEmpty {
+                                Divider()
+                                Text("Director").font(.title2).bold().padding(.bottom, 2)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 16) {
+                                        ForEach(directors.prefix(5), id: \.id) { director in
+                                            VStack(spacing: 8) {
+                                                AsyncImage(url: director.profileURL) { img in
+                                                    img.resizable().aspectRatio(contentMode: .fill)
+                                                } placeholder: {
+                                                    Rectangle().fill(Color.gray.opacity(0.2))
+                                                }
+                                                .frame(width: 80, height: 110)
+                                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                                Text(director.name)
+                                                    .font(.headline).multilineTextAlignment(.center)
+                                                    .frame(maxWidth: 80)
+                                                Text("Director").font(.caption).foregroundColor(.secondary)
+                                            }
+                                        }
+                                    }.padding(.vertical, 6)
+                                }
+                            }
+                            
+                            if !credits.cast.isEmpty {
+                                Divider()
+                                Text("Cast").font(.title2).bold().padding(.bottom, 2)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 16) {
+                                        ForEach(credits.cast.prefix(15)) { cast in
+                                            VStack(alignment: .center, spacing: 6) {
+                                                AsyncImage(url: cast.profileURL) { img in
+                                                    img.resizable().aspectRatio(contentMode: .fill)
+                                                } placeholder: {
+                                                    Rectangle().fill(Color.gray.opacity(0.2))
+                                                }
+                                                .frame(width: 72, height: 100)
+                                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                Text(cast.name)
+                                                    .font(.caption).bold()
+                                                    .frame(maxWidth: 72)
+                                                    .multilineTextAlignment(.center)
+                                                if let ch = cast.character, !ch.isEmpty {
+                                                    Text(ch).font(.caption2).foregroundColor(.secondary)
+                                                        .frame(maxWidth: 72)
+                                                        .multilineTextAlignment(.center)
+                                                }
+                                            }
+                                        }
+                                    }.padding(.vertical, 4)
+                                }
+                            }
+                            if !credits.crew.isEmpty {
+                                Divider()
+                                Text("Crew").font(.title2).bold().padding(.bottom, 2)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 16) {
+                                        ForEach(credits.crew.prefix(15)) { crew in
+                                            VStack(alignment: .center, spacing: 6) {
+                                                AsyncImage(url: crew.profileURL) { img in
+                                                    img.resizable().aspectRatio(contentMode: .fill)
+                                                } placeholder: {
+                                                    Rectangle().fill(Color.gray.opacity(0.2))
+                                                }
+                                                .frame(width: 72, height: 100)
+                                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                Text(crew.name)
+                                                    .font(.caption).bold()
+                                                    .frame(maxWidth: 72)
+                                                    .multilineTextAlignment(.center)
+                                                if let job = crew.job, !job.isEmpty {
+                                                    Text(job).font(.caption2).foregroundColor(.secondary)
+                                                        .frame(maxWidth: 72)
+                                                        .multilineTextAlignment(.center)
+                                                }
+                                            }
+                                        }
+                                    }.padding(.vertical, 4)
+                                }
+                            }
+                        }
+                        
                         Spacer()
                     }
                     .padding()
@@ -111,7 +237,10 @@ struct MovieDetailView: View {
                 Text("No details available.")
             }
         }
-        .task { await viewModel.fetchDetail(for: movieID) }
+        .task {
+            await viewModel.fetchDetail(for: movieID)
+            await viewModel.fetchCredits(for: movieID)
+        }
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))

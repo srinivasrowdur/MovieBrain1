@@ -3,6 +3,8 @@
 
 import SwiftUI
 import Combine
+import Foundation
+
 
 struct PersonDetail: Decodable, Identifiable {
     let id: Int
@@ -65,18 +67,8 @@ final class PersonDetailViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            var components = URLComponents(string: "https://api.themoviedb.org/3/person/\(id)")!
-            components.queryItems = [URLQueryItem(name: "language", value: "en-US")]
-            var request = URLRequest(url: components.url!)
-            request.httpMethod = "GET"
-            request.timeoutInterval = 10
-            request.allHTTPHeaderFields = [
-                "accept": "application/json",
-                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
-            ]
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let decoded = try JSONDecoder().decode(PersonDetail.self, from: data)
-            self.detail = decoded
+            let person: PersonDetail = try await TMDBClient.shared.fetch(path: "/person/\(id)", query: ["language": "en-US"])
+            self.detail = person
             self.isLoading = false
         } catch {
             self.detail = nil
@@ -89,18 +81,8 @@ final class PersonDetailViewModel: ObservableObject {
         isLoadingCredits = true
         creditsError = nil
         do {
-            var components = URLComponents(string: "https://api.themoviedb.org/3/person/\(id)/combined_credits")!
-            components.queryItems = [URLQueryItem(name: "language", value: "en-US")]
-            var request = URLRequest(url: components.url!)
-            request.httpMethod = "GET"
-            request.timeoutInterval = 10
-            request.allHTTPHeaderFields = [
-                "accept": "application/json",
-                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
-            ]
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let decoded = try JSONDecoder().decode(CombinedCredits.self, from: data)
-            self.credits = decoded
+            let credits: CombinedCredits = try await TMDBClient.shared.fetch(path: "/person/\(id)/combined_credits", query: ["language": "en-US"])
+            self.credits = credits
             self.isLoadingCredits = false
         } catch {
             self.credits = nil
@@ -213,4 +195,3 @@ struct PersonDetailView: View {
 #Preview {
     NavigationView { PersonDetailView(personID: 287) } // Example ID
 }
-

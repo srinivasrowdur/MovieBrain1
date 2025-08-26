@@ -5,6 +5,7 @@
 //  Created by Srinivas Rowdur on 26/08/2025.
 //
 
+import Foundation
 import SwiftUI
 import Combine
 
@@ -39,29 +40,20 @@ class MovieSearchViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         currentTask?.cancel()
-        let searchQuery = searchText.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let query = searchText
         currentTask = Task {
             do {
-                let url = URL(string: "https://api.themoviedb.org/3/search/multi")!
-                var components = URLComponents(url: url, resolvingAgainstBaseURL: true)!
-                let queryItems: [URLQueryItem] = [
-                    URLQueryItem(name: "query", value: searchQuery),
-                    URLQueryItem(name: "include_adult", value: "false"),
-                    URLQueryItem(name: "language", value: "en-US"),
-                    URLQueryItem(name: "page", value: "1"),
-                ]
-                components.queryItems = queryItems
-                var request = URLRequest(url: components.url!)
-                request.httpMethod = "GET"
-                request.timeoutInterval = 10
-                request.allHTTPHeaderFields = [
-                  "accept": "application/json",
-                  "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
-                ]
-                let (data, _) = try await URLSession.shared.data(for: request)
-                let decoded = try JSONDecoder().decode(MovieSearchResult.self, from: data)
+                let result: MovieSearchResult = try await TMDBClient.shared.fetch(
+                    path: "/search/multi",
+                    query: [
+                        "query": query,
+                        "include_adult": "false",
+                        "language": "en-US",
+                        "page": "1"
+                    ]
+                )
                 await MainActor.run {
-                    self.movies = decoded.results
+                    self.movies = result.results
                     self.isLoading = false
                 }
             } catch {
@@ -138,3 +130,4 @@ struct ContentView: View {
 #Preview {
     ContentView()
 }
+

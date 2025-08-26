@@ -1,8 +1,10 @@
 //  TVSeriesDetailView.swift
 //  MovieBrain
 
+import Foundation
 import SwiftUI
 import Combine
+
 
 struct TVSeriesDetail: Decodable, Identifiable {
     let id: Int
@@ -37,18 +39,11 @@ final class TVSeriesDetailViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            var components = URLComponents(string: "https://api.themoviedb.org/3/tv/\(id)")!
-            components.queryItems = [URLQueryItem(name: "language", value: "en-US")]
-            var request = URLRequest(url: components.url!)
-            request.httpMethod = "GET"
-            request.timeoutInterval = 10
-            request.allHTTPHeaderFields = [
-                "accept": "application/json",
-                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTdlMGJjM2I1ZjY1OTBhNWRjOTE0YmJiNGQxZjhhOCIsIm5iZiI6MTQ1MjAyMzc2OC4zNTUsInN1YiI6IjU2OGMxZmQ4OTI1MTQxNjlkMDAxOWQ5MiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.1IgdmHd_G7qyB6GYZFQ76qONcS-frrO_Ll-Lq4DsDTg"
-            ]
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let decoded = try JSONDecoder().decode(TVSeriesDetail.self, from: data)
-            self.detail = decoded
+            let detail: TVSeriesDetail = try await TMDBClient.shared.fetch(
+                path: "/tv/\(id)",
+                query: ["language": "en-US"]
+            )
+            self.detail = detail
             self.isLoading = false
         } catch {
             self.detail = nil

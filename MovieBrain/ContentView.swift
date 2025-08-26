@@ -14,6 +14,12 @@ struct MovieSearchResult: Decodable {
         let title: String?
         let name: String? // For TV shows/persons
         let media_type: String?
+        let poster_path: String?
+        
+        var posterURL: URL? {
+            guard let path = poster_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
     }
     let results: [Movie]
 }
@@ -82,15 +88,29 @@ struct ContentView: View {
                         .foregroundColor(.red)
                 }
                 List(viewModel.movies) { movie in
-                    VStack(alignment: .leading) {
-                        Text(movie.title ?? movie.name ?? "Unknown Title")
-                            .font(.headline)
-                        if let type = movie.media_type {
-                            Text(type.capitalized)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
+                    NavigationLink(destination: {
+                        MovieDetailView(movieID: movie.id)
+                    }, label: {
+                        HStack(alignment: .top) {
+                            AsyncImage(url: movie.posterURL) { image in
+                                image.resizable().aspectRatio(contentMode: .fit)
+                            } placeholder: {
+                                Rectangle().fill(Color.gray.opacity(0.2))
+                            }
+                            .frame(width: 60, height: 90)
+                            .cornerRadius(6)
+                            VStack(alignment: .leading) {
+                                Text(movie.title ?? movie.name ?? "Unknown Title")
+                                    .font(.headline)
+                                if let type = movie.media_type {
+                                    Text(type.capitalized)
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
                         }
-                    }
+                    })
+                    .disabled(movie.media_type != "movie")
                 }
                 .listStyle(.plain)
                 .animation(.default, value: viewModel.movies)
@@ -107,4 +127,3 @@ struct ContentView: View {
 #Preview {
     ContentView()
 }
-

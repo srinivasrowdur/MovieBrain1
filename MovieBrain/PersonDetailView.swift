@@ -150,26 +150,16 @@ struct PersonDetailView: View {
                             Divider()
                             Text("Credits").font(.title2).bold().padding(.bottom, 4)
                             ForEach(credits.cast.sorted { ($0.sortDate ?? .distantPast) > ($1.sortDate ?? .distantPast) }.prefix(15)) { credit in
-                                HStack(alignment: .top, spacing: 10) {
-                                    AsyncImage(url: credit.posterURL) { img in
-                                        img.resizable().aspectRatio(contentMode: .fit)
-                                    } placeholder: {
-                                        Rectangle().fill(Color.gray.opacity(0.2))
+                                if credit.media_type == "movie" {
+                                    NavigationLink(destination: MovieDetailView(movieID: credit.id)) {
+                                        creditRowContent(for: credit)
                                     }
-                                    .frame(width: 48, height: 72)
-                                    .cornerRadius(5)
-                                    VStack(alignment: .leading) {
-                                        Text(credit.displayTitle).font(.headline)
-                                        if let ch = credit.character, !ch.isEmpty {
-                                            Text("as \(ch)").font(.subheadline)
-                                        }
-                                        if let d = credit.displayDate, !d.isEmpty {
-                                            Text(d).font(.caption).foregroundColor(.secondary)
-                                        }
-                                        if let mt = credit.media_type {
-                                            Text(mt.capitalized).font(.caption2).foregroundColor(.blue)
-                                        }
+                                } else if credit.media_type == "tv" {
+                                    NavigationLink(destination: TVSeriesDetailView(seriesID: credit.id)) {
+                                        creditRowContent(for: credit)
                                     }
+                                } else {
+                                    creditRowContent(for: credit)
                                 }
                             }
                         }
@@ -189,6 +179,31 @@ struct PersonDetailView: View {
         .navigationTitle("Person")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
+    }
+    
+    @ViewBuilder
+    private func creditRowContent(for credit: CombinedCredits.Credit) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            AsyncImage(url: credit.posterURL) { img in
+                img.resizable().aspectRatio(contentMode: .fit)
+            } placeholder: {
+                Rectangle().fill(Color.gray.opacity(0.2))
+            }
+            .frame(width: 48, height: 72)
+            .cornerRadius(5)
+            VStack(alignment: .leading) {
+                Text(credit.displayTitle).font(.headline)
+                if let ch = credit.character, !ch.isEmpty {
+                    Text("as \(ch)").font(.subheadline)
+                }
+                if let d = credit.displayDate, !d.isEmpty {
+                    Text(d).font(.caption).foregroundColor(.secondary)
+                }
+                if let mt = credit.media_type {
+                    Text(mt.capitalized).font(.caption2).foregroundColor(.blue)
+                }
+            }
+        }
     }
 }
 

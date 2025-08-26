@@ -40,17 +40,21 @@ struct PeopleCarousel<Item: Identifiable>: View {
                             } placeholder: {
                                 Rectangle().fill(Color.gray.opacity(0.2))
                             }
-                            .frame(width: 72, height: 100)
+                            .frame(width: 100, height: 140)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                             Text(name(item))
-                                .font(.caption).bold()
-                                .frame(maxWidth: 72)
+                                .font(.subheadline).bold()
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: 100)
                                 .multilineTextAlignment(.center)
                             if let sub = subtitle(item), !sub.isEmpty {
                                 Text(sub)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundColor(.secondary)
-                                    .frame(maxWidth: 72)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: 100)
                                     .multilineTextAlignment(.center)
                             }
                         }

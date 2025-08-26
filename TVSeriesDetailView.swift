@@ -29,11 +29,40 @@ struct TVSeriesDetail: Decodable, Identifiable {
     }
 }
 
+struct TVCredits: Decodable {
+    struct Cast: Decodable, Identifiable {
+        let id: Int
+        let name: String
+        let character: String?
+        let profile_path: String?
+        var profileURL: URL? {
+            guard let path = profile_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
+    }
+    struct Crew: Decodable, Identifiable {
+        let id: Int
+        let name: String
+        let job: String?
+        let profile_path: String?
+        var profileURL: URL? {
+            guard let path = profile_path else { return nil }
+            return URL(string: "https://image.tmdb.org/t/p/w200" + path)
+        }
+    }
+    let cast: [Cast]
+    let crew: [Crew]
+}
+
 @MainActor
 final class TVSeriesDetailViewModel: ObservableObject {
     @Published var detail: TVSeriesDetail?
     @Published var isLoading = false
     @Published var errorMessage: String?
+    
+    @Published var credits: TVCredits?
+    @Published var isLoadingCredits = false
+    @Published var creditsError: String?
     
     func fetchDetail(for id: Int) async {
         isLoading = true
@@ -49,6 +78,23 @@ final class TVSeriesDetailViewModel: ObservableObject {
             self.detail = nil
             self.errorMessage = error.localizedDescription
             self.isLoading = false
+        }
+    }
+    
+    func fetchCredits(for id: Int) async {
+        isLoadingCredits = true
+        creditsError = nil
+        do {
+            let credits: TVCredits = try await TMDBClient.shared.fetch(
+                path: "/tv/\(id)/credits",
+                query: ["language": "en-US"]
+            )
+            self.credits = credits
+            self.isLoadingCredits = false
+        } catch {
+            self.credits = nil
+            self.creditsError = error.localizedDescription
+            self.isLoadingCredits = false
         }
     }
 }
@@ -104,6 +150,42 @@ struct TVSeriesDetailView: View {
                                 .font(.title3).bold().padding(.bottom, 4)
                             Text(overview)
                         }
+                        
+                        if viewModel.isLoadingCredits {
+                            ProgressView()
+                        } else if let error = viewModel.creditsError {
+                            Text("Credits error: \(error)").foregroundColor(.red)
+                        } else if let credits = viewModel.credits {
+                            let directors = credits.crew.filter { $0.job == "Director" }
+                            if !directors.isEmpty {
+                                PeopleCarousel(
+                                    title: directors.count > 1 ? "Directors" : "Director",
+                                    items: directors,
+                                    name: { $0.name },
+                                    subtitle: { _ in "Director" },
+                                    imageURL: { $0.profileURL }
+                                )
+                            }
+                            if !credits.cast.isEmpty {
+                                PeopleCarousel(
+                                    title: "Cast",
+                                    items: credits.cast,
+                                    name: { $0.name },
+                                    subtitle: { $0.character },
+                                    imageURL: { $0.profileURL }
+                                )
+                            }
+                            if !credits.crew.isEmpty {
+                                PeopleCarousel(
+                                    title: "Crew",
+                                    items: credits.crew,
+                                    name: { $0.name },
+                                    subtitle: { $0.job },
+                                    imageURL: { $0.profileURL }
+                                )
+                            }
+                        }
+                        
                         Spacer()
                     }
                     .padding()
@@ -112,7 +194,10 @@ struct TVSeriesDetailView: View {
                 Text("No details available.")
             }
         }
-        .task { await viewModel.fetchDetail(for: seriesID) }
+        .task { 
+            await viewModel.fetchDetail(for: seriesID)
+            await viewModel.fetchCredits(for: seriesID)
+        }
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))

@@ -5,6 +5,7 @@ import Foundation
 import SwiftUI
 import Combine
 
+
 struct MovieCredits: Decodable {
     struct Cast: Decodable, Identifiable {
         let id: Int
@@ -148,84 +149,31 @@ struct MovieDetailView: View {
                         } else if let credits = viewModel.credits {
                             let directors = credits.crew.filter { $0.job == "Director" }
                             if !directors.isEmpty {
-                                Divider()
-                                Text("Director").font(.title2).bold().padding(.bottom, 2)
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 16) {
-                                        ForEach(directors.prefix(5), id: \.id) { director in
-                                            VStack(spacing: 8) {
-                                                AsyncImage(url: director.profileURL) { img in
-                                                    img.resizable().aspectRatio(contentMode: .fill)
-                                                } placeholder: {
-                                                    Rectangle().fill(Color.gray.opacity(0.2))
-                                                }
-                                                .frame(width: 80, height: 110)
-                                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                                Text(director.name)
-                                                    .font(.headline).multilineTextAlignment(.center)
-                                                    .frame(maxWidth: 80)
-                                                Text("Director").font(.caption).foregroundColor(.secondary)
-                                            }
-                                        }
-                                    }.padding(.vertical, 6)
-                                }
+                                PeopleCarousel(
+                                    title: directors.count > 1 ? "Directors" : "Director",
+                                    items: directors,
+                                    name: { $0.name },
+                                    subtitle: { _ in "Director" },
+                                    imageURL: { $0.profileURL }
+                                )
                             }
-                            
                             if !credits.cast.isEmpty {
-                                Divider()
-                                Text("Cast").font(.title2).bold().padding(.bottom, 2)
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 16) {
-                                        ForEach(credits.cast.prefix(15)) { cast in
-                                            VStack(alignment: .center, spacing: 6) {
-                                                AsyncImage(url: cast.profileURL) { img in
-                                                    img.resizable().aspectRatio(contentMode: .fill)
-                                                } placeholder: {
-                                                    Rectangle().fill(Color.gray.opacity(0.2))
-                                                }
-                                                .frame(width: 72, height: 100)
-                                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                Text(cast.name)
-                                                    .font(.caption).bold()
-                                                    .frame(maxWidth: 72)
-                                                    .multilineTextAlignment(.center)
-                                                if let ch = cast.character, !ch.isEmpty {
-                                                    Text(ch).font(.caption2).foregroundColor(.secondary)
-                                                        .frame(maxWidth: 72)
-                                                        .multilineTextAlignment(.center)
-                                                }
-                                            }
-                                        }
-                                    }.padding(.vertical, 4)
-                                }
+                                PeopleCarousel(
+                                    title: "Cast",
+                                    items: credits.cast,
+                                    name: { $0.name },
+                                    subtitle: { $0.character },
+                                    imageURL: { $0.profileURL }
+                                )
                             }
                             if !credits.crew.isEmpty {
-                                Divider()
-                                Text("Crew").font(.title2).bold().padding(.bottom, 2)
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 16) {
-                                        ForEach(credits.crew.prefix(15)) { crew in
-                                            VStack(alignment: .center, spacing: 6) {
-                                                AsyncImage(url: crew.profileURL) { img in
-                                                    img.resizable().aspectRatio(contentMode: .fill)
-                                                } placeholder: {
-                                                    Rectangle().fill(Color.gray.opacity(0.2))
-                                                }
-                                                .frame(width: 72, height: 100)
-                                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                Text(crew.name)
-                                                    .font(.caption).bold()
-                                                    .frame(maxWidth: 72)
-                                                    .multilineTextAlignment(.center)
-                                                if let job = crew.job, !job.isEmpty {
-                                                    Text(job).font(.caption2).foregroundColor(.secondary)
-                                                        .frame(maxWidth: 72)
-                                                        .multilineTextAlignment(.center)
-                                                }
-                                            }
-                                        }
-                                    }.padding(.vertical, 4)
-                                }
+                                PeopleCarousel(
+                                    title: "Crew",
+                                    items: credits.crew,
+                                    name: { $0.name },
+                                    subtitle: { $0.job },
+                                    imageURL: { $0.profileURL }
+                                )
                             }
                         }
                         

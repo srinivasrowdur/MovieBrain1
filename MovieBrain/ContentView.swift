@@ -88,29 +88,40 @@ struct ContentView: View {
                         .foregroundColor(.red)
                 }
                 List(viewModel.movies) { movie in
-                    NavigationLink(destination: {
-                        MovieDetailView(movieID: movie.id)
-                    }, label: {
-                        HStack(alignment: .top) {
-                            AsyncImage(url: movie.posterURL) { image in
-                                image.resizable().aspectRatio(contentMode: .fit)
-                            } placeholder: {
-                                Rectangle().fill(Color.gray.opacity(0.2))
-                            }
-                            .frame(width: 60, height: 90)
-                            .cornerRadius(6)
-                            VStack(alignment: .leading) {
-                                Text(movie.title ?? movie.name ?? "Unknown Title")
-                                    .font(.headline)
-                                if let type = movie.media_type {
-                                    Text(type.capitalized)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                }
+                    let cellContent = HStack(alignment: .top) {
+                        AsyncImage(url: movie.posterURL) { image in
+                            image.resizable().aspectRatio(contentMode: .fit)
+                        } placeholder: {
+                            Rectangle().fill(Color.gray.opacity(0.2))
+                        }
+                        .frame(width: 60, height: 90)
+                        .cornerRadius(6)
+                        VStack(alignment: .leading) {
+                            Text(movie.title ?? movie.name ?? "Unknown Title")
+                                .font(.headline)
+                            if let type = movie.media_type {
+                                Text(type.capitalized)
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
                             }
                         }
-                    })
-                    .disabled(movie.media_type != "movie")
+                    }
+
+                    if movie.media_type == "movie" {
+                        NavigationLink(destination: MovieDetailView(movieID: movie.id)) {
+                            cellContent
+                        }
+                    } else if movie.media_type == "tv" {
+                        NavigationLink(destination: TVSeriesDetailView(seriesID: movie.id)) {
+                            cellContent
+                        }
+                    } else if movie.media_type == "person" {
+                        NavigationLink(destination: PersonDetailView(personID: movie.id)) {
+                            cellContent
+                        }
+                    } else {
+                        cellContent
+                    }
                 }
                 .listStyle(.plain)
                 .animation(.default, value: viewModel.movies)

@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		ACA95D6F2E5DB1EB00EE5BB6 /* TVSeriesDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA95D6E2E5DB1EB00EE5BB6 /* TVSeriesDetailView.swift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		ACA95D502E5DA84700EE5BB6 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +31,7 @@
 		ACA95D422E5DA84500EE5BB6 /* MovieBrain.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MovieBrain.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACA95D4F2E5DA84700EE5BB6 /* MovieBrainTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovieBrainTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACA95D592E5DA84700EE5BB6 /* MovieBrainUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovieBrainUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		ACA95D6E2E5DB1EB00EE5BB6 /* TVSeriesDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSeriesDetailView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -79,6 +84,7 @@
 				ACA95D522E5DA84700EE5BB6 /* MovieBrainTests */,
 				ACA95D5C2E5DA84700EE5BB6 /* MovieBrainUITests */,
 				ACA95D432E5DA84500EE5BB6 /* Products */,
+				ACA95D6E2E5DB1EB00EE5BB6 /* TVSeriesDetailView.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -236,6 +242,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ACA95D6F2E5DB1EB00EE5BB6 /* TVSeriesDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
